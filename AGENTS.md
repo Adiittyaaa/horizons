@@ -190,12 +190,13 @@ Use these tokens/values instead of reinventing them (defined in `tailwind.config
   accent (used in `gradient-border`, `glow-pulse`). ⚠️ **`primary` AND `tertiary` are both `#000000`** —
   `bg-primary`/`text-primary` render *black*, not blue.
 - **Lines:** `border-outline-variant` `#c6c6cd` (cards use `/60`), `error` `#ba1a1a`.
-- **Corners are sharp:** every named `borderRadius` = `0px`; only `rounded-full` = `9999px`. Default to
-  `rounded-none`; use `rounded-full` only for pills/badges/avatars.
-- **Typography** (paired family+size tokens — apply `font-<x>` and the size comes with it): Newsreader
-  serif for headings (`font-display-xl`, `font-headline-lg`, `font-headline-md`); Inter for body
-  (`font-body-lg/md/sm`); `font-label-mono` = small uppercase-tracked label (**Inter, not monospace**).
-  Fonts load via Google Fonts `<link>` in `app/layout.tsx` (**not** `next/font`).
+- **Corners are rounded:** `borderRadius` scale = `DEFAULT 0.25rem`, `lg 0.5rem`, `xl 0.75rem`, `full 9999px` (unspecified
+  `sm/md/2xl/3xl` fall back to Tailwind's rounded defaults; `rounded-none` still exists for deliberate sharp edges).
+  Default to `rounded-lg`/`rounded-xl`/`rounded-2xl` for cards/containers; use `rounded-full` only for pills/badges/avatars.
+- **Typography** (paired family+size tokens — apply `font-<x>` and the size comes with it): **Inter** for headings
+  (`font-display-xl`, `font-display-lg`, `font-display-md`, `font-display-sm`, `font-headline-lg`, `font-headline-md`,
+  `font-headline-sm`); Inter for body (`font-body-lg/md/sm`); `font-label-mono` = Work Sans (small uppercase-tracked
+  label). Fonts load via Google Fonts `<link>` in `app/layout.tsx` (**not** `next/font`).
 - **Icons:** Material Symbols Outlined — `<span className="material-symbols-outlined">ligature_name</span>`.
 - **Spacing tokens:** `p-md` (24) `gap-gutter` (24) `py-lg` (48) `px-xl` (80) `max-w-container-max` (1280).
 - **Reusable animations/effects in `globals.css`** (use, don't re-author): `animate-fade-in-up`,
@@ -224,8 +225,8 @@ Use these tokens/values instead of reinventing them (defined in `tailwind.config
    a metadata-only `layout.tsx` (client pages can't export `metadata`).
 5. **Keep the demo fallback intact** — features that call the scan pipeline must still work with no
    `OPENAI_API_KEY`.
-6. **Match existing style:** M3 tokens, sharp corners, the font/spacing tokens, and the existing animation
-   utilities. Reuse `Card`/`Button` where they fit.
+6. **Match existing style:** M3 tokens, **rounded corners** (use `rounded-lg`/`xl`/`2xl`), the font/spacing tokens,
+   and the existing animation utilities. Reuse `Card`/`Button` where they fit.
 7. **Product vocabulary is load-bearing** — use it consistently: *swarm / Behavioral Swarm Intelligence,
    personas / lenses, conversion leaks, trust gaps, cognitive friction, Horizons Score, revenue impact /
    uplift forecast, Precision Report.*

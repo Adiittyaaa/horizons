@@ -19,7 +19,7 @@ export default function Pricing() {
       <main className="flex-grow flex flex-col items-center justify-center px-6 py-24 pt-[140px] max-w-7xl mx-auto gap-12 text-center w-full z-10">
         
         <header className="space-y-4 max-w-2xl">
-          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-none bg-slate-900 border border-slate-800 text-secondary font-label-mono text-[10px] uppercase tracking-widest">
+          <div className="inline-flex items-center gap-2 px-4 py-1.5 rounded-2xl bg-slate-900 border border-slate-800 text-secondary font-label-mono text-[10px] uppercase tracking-widest">
             <span className="material-symbols-outlined text-[16px] text-secondary">payments</span>
             PRICING OPTIONS
           </div>
@@ -31,7 +31,7 @@ export default function Pricing() {
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8 w-full max-w-4xl text-left">
           {/* Free Tier */}
-          <div className={`border p-8 rounded-none flex flex-col justify-between hover:border-slate-800 transition-all ${
+          <div className={`border p-8 rounded-2xl flex flex-col justify-between hover:border-slate-800 transition-all ${
             user && !isPro 
               ? 'bg-slate-900 border-secondary' 
               : 'bg-slate-900/30 border-slate-900'
@@ -74,14 +74,14 @@ export default function Pricing() {
               {user && !isPro ? (
                 <Link
                   href="/dashboard"
-                  className="block w-full text-center px-6 py-4 bg-slate-800 border border-slate-700 text-white font-bold text-xs uppercase tracking-widest rounded-none"
+                  className="block w-full text-center px-6 py-4 bg-slate-800 border border-slate-700 text-white font-bold text-xs uppercase tracking-widest rounded-2xl"
                 >
                   GO TO DASHBOARD
                 </Link>
               ) : (
                 <Link
                   href="/progress"
-                  className="block w-full text-center px-6 py-4 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white font-bold text-xs uppercase tracking-widest rounded-none transition-colors"
+                  className="block w-full text-center px-6 py-4 bg-slate-900 hover:bg-slate-850 border border-slate-800 text-white font-bold text-xs uppercase tracking-widest rounded-2xl transition-colors"
                 >
                   RUN FREE SCAN
                 </Link>
@@ -90,7 +90,7 @@ export default function Pricing() {
           </div>
 
           {/* Pro Tier */}
-          <div className={`border p-8 rounded-none flex flex-col justify-between relative shadow-2xl ${
+          <div className={`border p-8 rounded-2xl flex flex-col justify-between relative shadow-2xl ${
             isPro 
               ? 'bg-slate-900 border-secondary' 
               : 'bg-slate-900 border-slate-800'
@@ -135,14 +135,14 @@ export default function Pricing() {
               {isPro ? (
                 <Link
                   href="/dashboard"
-                  className="block w-full text-center px-6 py-4 bg-slate-800 border border-slate-700 text-white font-bold text-xs uppercase tracking-widest rounded-none"
+                  className="block w-full text-center px-6 py-4 bg-slate-800 border border-slate-700 text-white font-bold text-xs uppercase tracking-widest rounded-2xl"
                 >
                   GO TO DASHBOARD
                 </Link>
               ) : (
                 <Link
                   href="/checkout"
-                  className="block w-full text-center px-6 py-4 bg-secondary hover:bg-secondary-container text-white font-bold text-xs uppercase tracking-widest rounded-none shadow-lg border border-secondary transition-all active:scale-95"
+                  className="block w-full text-center px-6 py-4 bg-secondary hover:bg-secondary-container text-white font-bold text-xs uppercase tracking-widest rounded-2xl shadow-lg border border-secondary transition-all active:scale-95"
                 >
                   UPGRADE TO PRO ($29)
                 </Link>

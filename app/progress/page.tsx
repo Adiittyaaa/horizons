@@ -215,7 +215,7 @@ export default function Progress() {
           </div>
 
           {/* High-Tech Terminal Command Center */}
-          <div className="bg-[#0f172a] rounded-none border border-slate-800 shadow-2xl p-8 flex flex-col gap-6 relative overflow-hidden h-[500px]">
+          <div className="bg-[#0f172a] rounded-2xl border border-slate-800 shadow-2xl p-8 flex flex-col gap-6 relative overflow-hidden h-[500px]">
             <div className="absolute top-0 right-0 w-64 h-64 bg-emerald-500/5 rounded-full blur-[100px]"></div>
             
             <div className="flex items-center justify-between border-b border-slate-800 pb-4">

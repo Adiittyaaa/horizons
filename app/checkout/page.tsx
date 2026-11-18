@@ -107,7 +107,7 @@ export default function Checkout() {
             </header>
 
             {/* Product Summary Card */}
-            <div className="bg-slate-900 border border-slate-800 rounded-none p-6 shadow-sm">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-sm">
               <div className="flex justify-between items-start mb-6 pb-6 border-b border-slate-800">
                 <div>
                   <h2 className="font-headline-md text-xl font-bold text-white">Precision Scan Report</h2>
@@ -156,11 +156,11 @@ export default function Checkout() {
 
           {/* Right Column: Payment Form */}
           <div className="lg:col-span-7">
-            <div className="bg-slate-900 border border-slate-800 rounded-none shadow-2xl p-8 md:p-12 relative overflow-hidden">
+            <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-8 md:p-12 relative overflow-hidden">
               
               {paymentSuccess ? (
                 <div className="flex flex-col items-center justify-center text-center py-12 space-y-6 animate-in zoom-in-95 duration-500">
-                  <div className="w-16 h-16 bg-secondary/20 text-secondary border border-secondary/30 flex items-center justify-center text-3xl rounded-none">
+                  <div className="w-16 h-16 bg-secondary/20 text-secondary border border-secondary/30 flex items-center justify-center text-3xl rounded-full">
                     <span className="material-symbols-outlined text-3xl">done_all</span>
                   </div>
                   <div className="space-y-2">
@@ -176,7 +176,7 @@ export default function Checkout() {
                   </div>
 
                   {formError && (
-                    <div className="bg-error/10 border border-error/20 text-error p-4 text-xs font-bold uppercase tracking-wider flex items-center gap-2 rounded-none">
+                    <div className="bg-error/10 border border-error/20 text-error p-4 text-xs font-bold uppercase tracking-wider flex items-center gap-2 rounded-lg">
                       <span className="material-symbols-outlined text-sm">error</span>
                       {formError}
                     </div>
@@ -190,7 +190,7 @@ export default function Checkout() {
                       onChange={(e) => setEmail(e.target.value)}
                       placeholder="you@company.com"
                       disabled={isProcessing}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-none px-4 py-3 text-white text-sm focus:outline-none focus:border-secondary transition-all"
+                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-secondary transition-all"
                     />
                   </div>
 
@@ -203,7 +203,7 @@ export default function Checkout() {
                       </div>
                     </div>
                     
-                    <div className="flex flex-col border border-slate-800 rounded-none overflow-hidden focus-within:border-secondary transition-all">
+                    <div className="flex flex-col border border-slate-800 rounded-lg overflow-hidden focus-within:border-secondary transition-all">
                       <input
                         type="text"
                         inputMode="numeric"
@@ -253,7 +253,7 @@ export default function Checkout() {
                     <button
                       type="submit"
                       disabled={isProcessing}
-                      className="w-full bg-secondary hover:bg-secondary-container text-white py-4 font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xl border border-secondary rounded-none"
+                      className="w-full bg-secondary hover:bg-secondary-container text-white py-4 font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xl border border-secondary rounded-2xl"
                     >
                       {isProcessing ? (
                         <>
