@@ -48,7 +48,8 @@ export default function Progress() {
     const goToReport = () => {
       if (apiError) { setError(apiError); return; }
       if (!apiResult) return;
-      login('guest@horizons.ai'); // seamless demo session
+      // Use demo credentials for seamless guest session
+      login('demo@horizons.ai', 'demo123Secure!');
       try {
         sessionStorage.setItem(`horizons_report_${apiResult.id}`, JSON.stringify(apiResult.report));
       } catch { /* storage quota — report page falls back to the API */ }

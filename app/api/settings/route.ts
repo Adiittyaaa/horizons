@@ -1,35 +1,9 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
+import { getSettings, saveSettings } from '@/lib/kv';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const revalidate = 0;
-
-const isServerless = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME;
-const SETTINGS_PATH = isServerless
-  ? path.join('/tmp', 'settings.json')
-  : path.join(process.cwd(), 'data', 'settings.json');
-
-async function ensureSettingsDB() {
-  try {
-    await fs.access(SETTINGS_PATH);
-  } catch {
-    await fs.mkdir(path.dirname(SETTINGS_PATH), { recursive: true });
-    await fs.writeFile(SETTINGS_PATH, '{}');
-  }
-}
-
-async function readAllSettings() {
-  await ensureSettingsDB();
-  const raw = await fs.readFile(SETTINGS_PATH, 'utf-8');
-  return JSON.parse(raw);
-}
-
-async function writeAllSettings(data: any) {
-  await ensureSettingsDB();
-  await fs.writeFile(SETTINGS_PATH, JSON.stringify(data, null, 2));
-}
 
 // GET settings for a specific user email
 export async function GET(request: Request) {
@@ -41,14 +15,7 @@ export async function GET(request: Request) {
   }
 
   try {
-    const allSettings = await readAllSettings();
-    const userSettings = allSettings[email] || {
-      name: '',
-      company: '',
-      openaiApiKey: '',
-      webhookUrl: '',
-      defaultUrl: '',
-    };
+    const userSettings = await getSettings(email);
     return NextResponse.json(userSettings);
   } catch (error) {
     console.error('[Settings GET] Error:', error);
@@ -66,18 +33,15 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: 'Email is required' }, { status: 400 });
     }
 
-    const allSettings = await readAllSettings();
-    allSettings[email] = {
+    const updated = await saveSettings(email, {
       name: name || '',
       company: company || '',
       openaiApiKey: openaiApiKey || '',
       webhookUrl: webhookUrl || '',
       defaultUrl: defaultUrl || '',
-    };
+    });
 
-    await writeAllSettings(allSettings);
-
-    return NextResponse.json({ success: true, settings: allSettings[email] });
+    return NextResponse.json({ success: true, settings: updated });
   } catch (error) {
     console.error('[Settings POST] Error:', error);
     return NextResponse.json({ error: 'Failed to update settings' }, { status: 500 });

@@ -7,34 +7,45 @@ import { nanoid } from 'nanoid';
 import { crawlWebsite } from '@/lib/crawler';
 import { analyzeWithPersonas, detectTrustIssues, detectConversionLeaks } from '@/lib/ai-agents';
 import { calculateHorizonsScore, estimateRevenueImpact } from '@/lib/scoring';
-import { saveScan, ensureDB } from '@/lib/db';
+import { saveScan } from '@/lib/kv';
 import { generateDemoReport } from '@/lib/demo-data';
+import { checkRateLimit, getClientIdentifier } from '@/lib/rate-limit';
 import type { Issue, ScanReport } from '@/types';
 
 export async function POST(request: Request) {
-  // In a real production app, use Redis or a similar store for rate limiting.
-  const rateLimitMap = (global as any).rateLimitMap || new Map();
-  (global as any).rateLimitMap = rateLimitMap;
+  // Durable rate limiting via Upstash Redis
+  const ip = getClientIdentifier(request);
 
-  const ip = request.headers.get('x-forwarded-for') || 'anonymous';
-  const now = Date.now();
-  const windowMs = 24 * 60 * 60 * 1000; // 24 hours
-
-  const userRateData = rateLimitMap.get(ip) || { count: 0, firstScan: now };
-
-  if (now - userRateData.firstScan > windowMs) {
-    userRateData.count = 1;
-    userRateData.firstScan = now;
-  } else {
-    userRateData.count += 1;
+  // Check if user is Pro by looking up email in request body
+  let isPro = false;
+  let bodyForRateLimit: any;
+  try {
+    const clonedRequest = request.clone();
+    bodyForRateLimit = await clonedRequest.json();
+    if (bodyForRateLimit?.email) {
+      const { getSettings } = await import('@/lib/kv');
+      const settings = await getSettings(bodyForRateLimit.email);
+      isPro = settings.isPro === true;
+    }
+  } catch {
+    // If we can't parse body or get settings, default to free tier
   }
 
-  rateLimitMap.set(ip, userRateData);
+  const rateLimit = await checkRateLimit(ip, isPro);
 
-  if (userRateData.count > 10) { // Limit to 10 for demo purposes
+  if (!rateLimit.success) {
     return NextResponse.json({
-      error: 'Rate limit exceeded. Please upgrade to Pro for unlimited scans.'
-    }, { status: 429 });
+      error: 'Rate limit exceeded. Please upgrade to Pro for higher limits.',
+      retryAfter: rateLimit.retryAfter,
+    }, {
+      status: 429,
+      headers: {
+        'Retry-After': String(Math.ceil((rateLimit.retryAfter || 0) / 1000)),
+        'X-RateLimit-Limit': String(rateLimit.limit),
+        'X-RateLimit-Remaining': String(rateLimit.remaining),
+        'X-RateLimit-Reset': String(rateLimit.reset),
+      }
+    });
   }
 
   let body: any;
@@ -134,11 +145,8 @@ export async function POST(request: Request) {
     report = generateDemoReport(url);
   }
 
-  // Persist best-effort. On serverless the /tmp store may not survive between
-  // invocations, so the client also receives the full report inline below and
-  // caches it; the DB is only the fallback for shared/refreshed report links.
+  // Persist best-effort. Vercel KV is durable across invocations.
   try {
-    await ensureDB();
     await saveScan(report);
   } catch (e) {
     console.warn('[Analyze] saveScan failed (non-fatal):', (e as Error)?.message);

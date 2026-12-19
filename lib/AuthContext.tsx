@@ -1,10 +1,13 @@
 'use client';
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext } from 'react';
+import { useSession, signIn, signOut } from 'next-auth/react';
+import { useRouter } from 'next/navigation';
 
 export type User = {
+  id: string;
   email: string;
-  isPro: boolean;
+  isPro?: boolean;
   name?: string;
   company?: string;
 } | null;
@@ -12,62 +15,63 @@ export type User = {
 interface AuthContextType {
   user: User;
   isLoading: boolean;
-  login: (email: string, opts?: { isPro?: boolean; name?: string; company?: string }) => void;
-  logout: () => void;
-  upgradeToPro: () => void;
-  updateProfile: (patch: Partial<NonNullable<User>>) => void;
+  login: (email: string, password: string, opts?: { callbackUrl?: string }) => Promise<void>;
+  logout: () => Promise<void>;
+  upgradeToPro: () => Promise<void>;
+  updateProfile: (patch: Partial<NonNullable<User>>) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-const STORAGE_KEY = 'horizons_user';
-
 export function AuthProvider({ children }: { children: React.ReactNode }) {
-  const [user, setUser] = useState<User>(null);
-  const [isLoading, setIsLoading] = useState(true);
+  const { data: session, status } = useSession();
+  const router = useRouter();
 
-  useEffect(() => {
-    // Check local storage for mock session on mount
-    const storedUser = localStorage.getItem(STORAGE_KEY);
-    if (storedUser) {
-      try {
-        setUser(JSON.parse(storedUser));
-      } catch (e) {
-        console.error('Failed to parse user session');
-      }
-    }
-    setIsLoading(false);
-  }, []);
+  const user = session?.user ?? null;
+  const isLoading = status === 'loading';
 
-  const persist = (next: NonNullable<User>) => {
-    setUser(next);
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-  };
-
-  const login = (email: string, opts?: { isPro?: boolean; name?: string; company?: string }) => {
-    // For demo purposes, grant free access by default. Derive a friendly
-    // default display name from the email local-part so the UI isn't empty.
-    // `opts` lets the demo shortcut sign in directly as a Pro user.
-    const derivedName = email.split('@')[0].replace(/[._-]+/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
-    persist({
+  const login = async (email: string, password: string, opts?: { callbackUrl?: string }) => {
+    const callbackUrl = opts?.callbackUrl || '/dashboard';
+    const result = await signIn('credentials', {
       email,
-      isPro: opts?.isPro ?? false,
-      name: opts?.name ?? derivedName,
-      ...(opts?.company ? { company: opts.company } : {}),
+      password,
+      redirect: false,
+      callbackUrl,
     });
+
+    if (result?.error) {
+      throw new Error(result.error === 'CredentialsSignin' ? 'Invalid email or password' : 'Sign in failed');
+    }
+
+    if (result?.ok) {
+      router.push(callbackUrl);
+      router.refresh();
+    }
   };
 
-  const logout = () => {
-    setUser(null);
-    localStorage.removeItem(STORAGE_KEY);
+  const logout = async () => {
+    await signOut({ callbackUrl: '/' });
+    router.push('/');
+    router.refresh();
   };
 
-  const upgradeToPro = () => {
-    if (user) persist({ ...user, isPro: true });
+  const upgradeToPro = async () => {
+    if (user) {
+      // Trigger session update to refresh isPro from server
+      window.location.reload();
+    }
   };
 
-  const updateProfile = (patch: Partial<NonNullable<User>>) => {
-    if (user) persist({ ...user, ...patch });
+  const updateProfile = async (patch: Partial<NonNullable<User>>) => {
+    if (user) {
+      // Call API to update settings in KV, then refresh session
+      await fetch('/api/settings', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email, ...patch }),
+      });
+      window.location.reload();
+    }
   };
 
   return (
@@ -83,4 +87,15 @@ export function useAuth() {
     throw new Error('useAuth must be used within an AuthProvider');
   }
   return context;
+}
+
+// Demo shortcut: instant Pro login with known password
+export async function loginAsDemo() {
+  const { signIn } = await import('next-auth/react');
+  await signIn('credentials', {
+    email: 'demo@horizons.ai',
+    password: 'demo123Secure!',
+    redirect: false,
+    callbackUrl: '/dashboard',
+  });
 }

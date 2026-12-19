@@ -1,96 +1,83 @@
 "use client";
 
 import { useState } from 'react';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/lib/AuthContext';
 
-export default function Checkout() {
+function CheckoutContent() {
   const router = useRouter();
-  const { user, login, upgradeToPro } = useAuth();
-  
-  const [email, setEmail] = useState(user?.email || '');
-  const [cardNumber, setCardNumber] = useState('');
-  const [expiry, setExpiry] = useState('');
-  const [cvc, setCvc] = useState('');
-  
+  const searchParams = useSearchParams();
+  const { user, upgradeToPro } = useAuth();
+
   const [isProcessing, setIsProcessing] = useState(false);
   const [paymentSuccess, setPaymentSuccess] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
 
-  // --- Card field formatters (mirror Stripe's input UX) ---
-  const handleCardNumber = (v: string) => {
-    const digits = v.replace(/\D/g, '').slice(0, 16);
-    setCardNumber(digits.replace(/(.{4})/g, '$1 ').trim());
-  };
-  const handleExpiry = (v: string) => {
-    const digits = v.replace(/\D/g, '').slice(0, 4);
-    setExpiry(digits.length > 2 ? `${digits.slice(0, 2)} / ${digits.slice(2)}` : digits);
-  };
-  const handleCvc = (v: string) => setCvc(v.replace(/\D/g, '').slice(0, 4));
+  // Check for success/canceled params from Stripe redirect
+  const success = searchParams.get('success');
+  const canceled = searchParams.get('canceled');
+  const sessionId = searchParams.get('session_id');
 
-  const fillTestCard = () => {
-    setCardNumber('4242 4242 4242 4242');
-    setExpiry('12 / 34');
-    setCvc('123');
-    setFormError(null);
-  };
+  // Auto-handle success/canceled from URL params
+  if (success === 'true' && sessionId && !paymentSuccess) {
+    setPaymentSuccess(true);
+    // upgradeToPro will be called after we verify server-side, but we can optimistically redirect
+    setTimeout(() => {
+      router.push('/dashboard');
+      router.refresh();
+    }, 1500);
+  }
 
-  const handleCheckoutSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    setFormError(null);
+  if (canceled === 'true') {
+    setFormError('Payment was canceled. Please try again.');
+  }
 
-    // Simple fields validation
-    if (!email.trim()) {
-      setFormError("Please enter your email address.");
-      return;
-    }
-    if (!cardNumber.trim() || cardNumber.replace(/\s/g, '').length < 16) {
-      setFormError("Please enter a valid 16-digit credit card number.");
-      return;
-    }
-    if (!expiry.trim() || !expiry.includes('/')) {
-      setFormError("Please enter card expiry date (MM / YY).");
-      return;
-    }
-    if (!cvc.trim() || cvc.trim().length < 3) {
-      setFormError("Please enter a valid 3-digit CVC security code.");
+  const handleCheckout = async () => {
+    if (!user?.email) {
+      setFormError('Please sign in first.');
+      router.push('/login');
       return;
     }
 
     setIsProcessing(true);
-    
-    // Simulate secure transaction
-    setTimeout(() => {
-      setIsProcessing(false);
-      setPaymentSuccess(true);
-      
-      // If user isn't logged in, log them in first, then upgrade them to Pro
-      if (!user) {
-        login(email.trim());
+    setFormError(null);
+
+    try {
+      const res = await fetch('/api/stripe/checkout', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: user.email, origin: window.location.origin }),
+      });
+
+      const data = await res.json();
+
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to create checkout session');
       }
-      
-      // Upgrade session to Pro tier
-      upgradeToPro();
-      
-      // Redirect to dashboard after success message
-      setTimeout(() => {
-        router.push('/dashboard');
-      }, 1500);
-    }, 2000);
+
+      if (data.url) {
+        // Redirect to Stripe Checkout
+        window.location.href = data.url;
+      }
+    } catch (err: any) {
+      setIsProcessing(false);
+      setFormError(err.message || 'Something went wrong. Please try again.');
+    }
   };
 
   return (
     <div className="bg-slate-950 text-white min-h-screen flex flex-col font-body-md antialiased relative selection:bg-secondary selection:text-on-secondary">
       {/* Decorative Glow */}
       <div className="absolute top-20 left-1/4 w-[400px] h-[400px] bg-secondary/5 rounded-full blur-[100px] pointer-events-none -z-10"></div>
-      
+
       <Navbar />
 
       <main className="flex-grow w-full max-w-7xl mx-auto px-6 py-24 pt-[120px] relative z-10">
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12">
-          
+
           {/* Left Column: Order Summary */}
           <div className="lg:col-span-5 flex flex-col gap-8">
             <header>
@@ -154,10 +141,10 @@ export default function Checkout() {
             </div>
           </div>
 
-          {/* Right Column: Payment Form */}
+          {/* Right Column: Payment Action */}
           <div className="lg:col-span-7">
             <div className="bg-slate-900 border border-slate-800 rounded-2xl shadow-2xl p-8 md:p-12 relative overflow-hidden">
-              
+
               {paymentSuccess ? (
                 <div className="flex flex-col items-center justify-center text-center py-12 space-y-6 animate-in zoom-in-95 duration-500">
                   <div className="w-16 h-16 bg-secondary/20 text-secondary border border-secondary/30 flex items-center justify-center text-3xl rounded-full">
@@ -169,10 +156,10 @@ export default function Checkout() {
                   </div>
                 </div>
               ) : (
-                <form onSubmit={handleCheckoutSubmit} className="space-y-6">
+                <div className="space-y-6">
                   <div>
-                    <h2 className="font-headline-lg text-2xl font-bold text-white mb-2">Secure Payment Details</h2>
-                    <p className="text-slate-400 text-xs">Simulate transactional checkout via Stripe API mock.</p>
+                    <h2 className="font-headline-lg text-2xl font-bold text-white mb-2">Secure Payment via Stripe</h2>
+                    <p className="text-slate-400 text-xs">You will be redirected to Stripe's secure checkout page.</p>
                   </div>
 
                   {formError && (
@@ -182,78 +169,11 @@ export default function Checkout() {
                     </div>
                   )}
 
-                  <div className="space-y-2">
-                    <label className="font-label-mono text-[9px] uppercase tracking-widest text-slate-400 font-bold">Billing Email Address</label>
-                    <input
-                      type="email"
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="you@company.com"
-                      disabled={isProcessing}
-                      className="w-full bg-slate-950 border border-slate-800 rounded-lg px-4 py-3 text-white text-sm focus:outline-none focus:border-secondary transition-all"
-                    />
-                  </div>
-
-                  <div className="space-y-2">
-                    <div className="flex justify-between items-end">
-                      <label className="font-label-mono text-[9px] uppercase tracking-widest text-slate-400 font-bold">Card Details</label>
-                      <div className="flex gap-2 text-slate-500">
-                        <span className="material-symbols-outlined text-sm">credit_card</span>
-                        <span className="material-symbols-outlined text-sm">payments</span>
-                      </div>
-                    </div>
-                    
-                    <div className="flex flex-col border border-slate-800 rounded-lg overflow-hidden focus-within:border-secondary transition-all">
-                      <input
-                        type="text"
-                        inputMode="numeric"
-                        value={cardNumber}
-                        onChange={(e) => handleCardNumber(e.target.value)}
-                        placeholder="Card number (16 digits)"
-                        maxLength={19}
-                        disabled={isProcessing}
-                        className="w-full bg-slate-950 border-none px-4 py-3 text-white text-sm focus:ring-0 focus:outline-none tracking-widest"
-                      />
-                      <div className="flex border-t border-slate-800">
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={expiry}
-                          onChange={(e) => handleExpiry(e.target.value)}
-                          placeholder="MM / YY"
-                          maxLength={7}
-                          disabled={isProcessing}
-                          className="w-1/2 bg-slate-950 border-none border-r border-slate-800 px-4 py-3 text-white text-sm focus:ring-0 focus:outline-none"
-                        />
-                        <input
-                          type="text"
-                          inputMode="numeric"
-                          value={cvc}
-                          onChange={(e) => handleCvc(e.target.value)}
-                          placeholder="CVC"
-                          maxLength={4}
-                          disabled={isProcessing}
-                          className="w-1/2 bg-slate-950 border-none px-4 py-3 text-white text-sm focus:ring-0 focus:outline-none"
-                        />
-                      </div>
-                    </div>
-
-                    <button
-                      type="button"
-                      onClick={fillTestCard}
-                      disabled={isProcessing}
-                      className="flex items-center gap-1.5 text-[10px] font-label-mono uppercase tracking-wider text-secondary hover:text-white transition-colors"
-                    >
-                      <span className="material-symbols-outlined text-[14px]">bolt</span>
-                      Test mode — click to fill 4242 4242 4242 4242
-                    </button>
-                  </div>
-
                   <div className="pt-4">
                     <button
-                      type="submit"
-                      disabled={isProcessing}
-                      className="w-full bg-secondary hover:bg-secondary-container text-white py-4 font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xl border border-secondary rounded-2xl"
+                      onClick={handleCheckout}
+                      disabled={isProcessing || !user?.email}
+                      className="w-full bg-secondary hover:bg-secondary-container text-white py-4 font-bold text-xs uppercase tracking-widest flex items-center justify-center gap-2 transition-all active:scale-95 shadow-xl border border-secondary rounded-2xl disabled:opacity-50 disabled:hover:scale-100 disabled:cursor-not-allowed"
                     >
                       {isProcessing ? (
                         <>
@@ -261,12 +181,12 @@ export default function Checkout() {
                             <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                             <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
                           </svg>
-                          Processing Security Tokens...
+                          Redirecting to Stripe...
                         </>
                       ) : (
                         <>
                           <span className="material-symbols-outlined text-sm">lock</span>
-                          Pay $29.00 USD
+                          Pay $29.00 USD with Stripe
                         </>
                       )}
                     </button>
@@ -276,9 +196,13 @@ export default function Checkout() {
                     <span className="material-symbols-outlined text-sm text-secondary">verified_user</span>
                     <span>7-day no-questions refund guarantee</span>
                   </div>
-                </form>
+
+                  <p className="text-center text-slate-500 text-xs">
+                    By purchasing, you agree to our <a href="/legal" className="underline hover:text-secondary">Terms of Service</a> and <a href="/legal" className="underline hover:text-secondary">Privacy Policy</a>.
+                  </p>
+                </div>
               )}
-              
+
             </div>
           </div>
 
@@ -287,5 +211,13 @@ export default function Checkout() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function Checkout() {
+  return (
+    <Suspense fallback={<div className="bg-slate-950 min-h-screen flex items-center justify-center">Loading...</div>}>
+      <CheckoutContent />
+    </Suspense>
   );
 }

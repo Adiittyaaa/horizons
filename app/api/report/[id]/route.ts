@@ -3,7 +3,7 @@ import { NextResponse } from 'next/server';
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const revalidate = 0;
-import { getScan } from '@/lib/db';
+import { getScan } from '@/lib/kv';
 
 export async function GET(
   _request: Request,

@@ -1,36 +1,10 @@
 import { NextResponse } from 'next/server';
-import fs from 'fs/promises';
-import path from 'path';
 import crypto from 'crypto';
+import { getIntegrations, saveIntegrations, regenerateApiKey, toggleIntegration, saveWebhookTest } from '@/lib/kv';
 
 export const dynamic = 'force-dynamic';
 export const runtime = 'nodejs';
 export const revalidate = 0;
-
-const isServerless = process.env.VERCEL || process.env.AWS_LAMBDA_FUNCTION_NAME;
-const INTEGRATIONS_PATH = isServerless
-  ? path.join('/tmp', 'integrations.json')
-  : path.join(process.cwd(), 'data', 'integrations.json');
-
-async function ensureDB() {
-  try {
-    await fs.access(INTEGRATIONS_PATH);
-  } catch {
-    await fs.mkdir(path.dirname(INTEGRATIONS_PATH), { recursive: true });
-    await fs.writeFile(INTEGRATIONS_PATH, '{}');
-  }
-}
-
-async function readAll() {
-  await ensureDB();
-  const raw = await fs.readFile(INTEGRATIONS_PATH, 'utf-8');
-  return JSON.parse(raw);
-}
-
-async function writeAll(data: any) {
-  await ensureDB();
-  await fs.writeFile(INTEGRATIONS_PATH, JSON.stringify(data, null, 2));
-}
 
 // GET integration states & API key for a user
 export async function GET(request: Request) {
@@ -39,16 +13,7 @@ export async function GET(request: Request) {
   if (!email) return NextResponse.json({ error: 'Email required' }, { status: 400 });
 
   try {
-    const all = await readAll();
-    const userIntegrations = all[email] || {};
-
-    // Ensure API Key exists
-    if (!userIntegrations.apiKey) {
-      userIntegrations.apiKey = `hz_live_${crypto.randomBytes(16).toString('hex')}`;
-      all[email] = userIntegrations;
-      await writeAll(all);
-    }
-
+    const userIntegrations = await getIntegrations(email);
     return NextResponse.json(userIntegrations);
   } catch (error) {
     console.error('[Integrations GET]', error);
@@ -64,24 +29,17 @@ export async function POST(request: Request) {
 
     if (!email) return NextResponse.json({ error: 'Email required' }, { status: 400 });
 
-    const all = await readAll();
-    if (!all[email]) all[email] = {};
-
     // Action to regenerate API Key
     if (action === 'generate_api_key') {
-      const newKey = `hz_live_${crypto.randomBytes(16).toString('hex')}`;
-      all[email].apiKey = newKey;
-      await writeAll(all);
-      return NextResponse.json({ success: true, apiKey: newKey, data: all[email] });
+      const newKey = await regenerateApiKey(email);
+      const updated = await getIntegrations(email);
+      return NextResponse.json({ success: true, apiKey: newKey, data: updated });
     }
 
     // Toggle specific integration connection
     if (integrationName) {
-      all[email][integrationName] = {
-        connected: connected ?? false,
-        connectedAt: connected ? new Date().toISOString() : null,
-        lastSync: connected ? 'Just now' : 'Never',
-      };
+      const updated = await toggleIntegration(email, integrationName, connected ?? false);
+      return NextResponse.json({ success: true, data: updated });
     }
 
     // Webhook Test URL Execution & Real Verification
@@ -104,8 +62,8 @@ export async function POST(request: Request) {
 
       const eventId = `evt_${crypto.randomBytes(8).toString('hex')}`;
       const timestamp = new Date().toISOString();
-      const apiKey = all[email].apiKey || `hz_live_${crypto.randomBytes(16).toString('hex')}`;
-      all[email].apiKey = apiKey;
+      const currentIntegrations = await getIntegrations(email);
+      const apiKey = currentIntegrations.apiKey;
 
       const samplePayload = {
         event: 'conversion_leak.detected',
@@ -133,10 +91,10 @@ export async function POST(request: Request) {
         .update(payloadString)
         .digest('hex');
 
-      let responseStatus = 'success';
+      let responseStatus: 'success' | 'failed' = 'success';
       let statusCode = 200;
       let statusText = 'OK';
-      let errorMessage = null;
+      let errorMessage: string | null = null;
       let responseTimeMs = 0;
       let isSimulated = false;
 
@@ -193,7 +151,7 @@ export async function POST(request: Request) {
         isSimulated = true;
       }
 
-      all[email].__webhookTest = {
+      const result = {
         url: parsedUrl.href,
         lastTested: timestamp,
         status: responseStatus,
@@ -205,13 +163,15 @@ export async function POST(request: Request) {
         signature: `sha256=${signature}`,
         payload: samplePayload,
       };
+
+      await saveWebhookTest(email, result);
+      const updated = await getIntegrations(email);
+      return NextResponse.json({ success: true, data: updated });
     }
 
-    await writeAll(all);
-    return NextResponse.json({ success: true, data: all[email] });
+    return NextResponse.json({ error: 'No valid action provided' }, { status: 400 });
   } catch (error: any) {
     console.error('[Integrations POST]', error);
     return NextResponse.json({ error: error.message || 'Failed to update' }, { status: 500 });
   }
 }
-

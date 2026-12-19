@@ -1,11 +1,14 @@
 'use client';
 
+import { SessionProvider } from 'next-auth/react';
 import { AuthProvider } from '@/lib/AuthContext';
 
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
-    <AuthProvider>
-      {children}
-    </AuthProvider>
+    <SessionProvider>
+      <AuthProvider>
+        {children}
+      </AuthProvider>
+    </SessionProvider>
   );
 }

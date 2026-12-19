@@ -1,38 +1,88 @@
 'use client';
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense } from 'react';
+import { signIn } from 'next-auth/react';
 import Navbar from '@/components/Navbar';
 import Footer from '@/components/Footer';
 import { useAuth } from '@/lib/AuthContext';
 
-export default function Login() {
+function LoginContent() {
   const router = useRouter();
-  const { user, login, isLoading } = useAuth();
+  const searchParams = useSearchParams();
+  const { user, isLoading } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // Check for error from NextAuth
+  const authError = searchParams.get('error');
+  if (authError) {
+    setError(authError === 'CredentialsSignin' ? 'Invalid email or password' : 'Sign in failed. Please try again.');
+  }
+
+  // Check for callback URL
+  const callbackUrl = searchParams.get('callbackUrl') || '/dashboard';
 
   useEffect(() => {
     if (!isLoading && user) {
-      router.push('/dashboard');
+      router.push(callbackUrl);
     }
-  }, [isLoading, user, router]);
+  }, [isLoading, user, router, callbackUrl]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!email) return;
+    if (!email || !password) return;
     setSubmitting(true);
-    login(email);
-    router.push('/dashboard');
+    setError(null);
+
+    try {
+      const res = await signIn('credentials', {
+        email,
+        password,
+        redirect: false,
+        callbackUrl,
+      });
+
+      if (res?.error) {
+        setError('Invalid email or password');
+        setSubmitting(false);
+      } else if (res?.ok) {
+        router.push(callbackUrl);
+        router.refresh();
+      }
+    } catch (err) {
+      setError('Something went wrong. Please try again.');
+      setSubmitting(false);
+    }
   };
 
-  const handleDemo = () => {
+  const handleDemo = async () => {
     setSubmitting(true);
-    login('demo@horizons.ai', { isPro: true, name: 'Demo User', company: 'Horizons Demo' });
-    router.push('/dashboard');
+    try {
+      const res = await signIn('credentials', {
+        email: 'demo@horizons.ai',
+        password: 'demo123Secure!',
+        redirect: false,
+        callbackUrl: '/dashboard',
+      });
+
+      if (res?.error) {
+        setError('Demo login failed');
+        setSubmitting(false);
+      } else if (res?.ok) {
+        router.push('/dashboard');
+        router.refresh();
+      }
+    } catch (err) {
+      setError('Something went wrong. Please try again.');
+      setSubmitting(false);
+    }
   };
+
   return (
     <div className="bg-background text-on-background min-h-screen flex flex-col font-body-md antialiased relative">
       <Navbar />
@@ -46,7 +96,7 @@ export default function Login() {
         <div className="w-full max-w-md">
           <div className="bg-surface-container-lowest border border-outline-variant rounded-[2.5rem] p-lg md:p-xl shadow-2xl relative overflow-hidden group">
             <div className="absolute top-0 right-0 w-24 h-24 bg-primary/5 rounded-bl-full -z-10 group-hover:scale-150 transition-transform duration-700"></div>
-            
+
             <header className="text-center mb-xl">
               <h1 className="font-display-md text-display-md text-primary tracking-tight mb-2">Welcome Back</h1>
               <p className="font-body-md text-body-md text-on-surface-variant">Sign in to access your persona insights.</p>
@@ -70,17 +120,25 @@ export default function Login() {
             </div>
 
             <form className="space-y-lg" onSubmit={handleLogin}>
+              {error && (
+                <div className="bg-error/10 border border-error/20 text-error p-3 text-xs font-bold uppercase tracking-wider flex items-center gap-2 rounded-lg">
+                  <span className="material-symbols-outlined text-sm">error</span>
+                  {error}
+                </div>
+              )}
+
               <div className="space-y-sm">
                 <label className="font-label-mono text-label-mono text-on-surface-variant uppercase tracking-widest">Email Address</label>
                 <div className="relative">
                   <span className="material-symbols-outlined absolute left-4 top-1/2 -translate-y-1/2 text-on-surface-variant text-[20px]">mail</span>
-                  <input 
-                    type="email" 
+                  <input
+                    type="email"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    placeholder="you@company.com" 
-                    className="w-full bg-surface-container-low border border-outline-variant rounded-2xl pl-12 pr-6 py-4 font-body-md text-on-surface focus:outline-none focus:border-secondary transition-all" 
+                    placeholder="you@company.com"
+                    className="w-full bg-surface-container-low border border-outline-variant rounded-2xl pl-12 pr-6 py-4 font-body-md text-on-surface focus:outline-none focus:border-secondary transition-all"
                     required
+                    disabled={submitting}
                   />
                 </div>
               </div>
@@ -99,6 +157,7 @@ export default function Login() {
                     placeholder="••••••••"
                     className="w-full bg-surface-container-low border border-outline-variant rounded-2xl pl-12 pr-12 py-4 font-body-md text-on-surface focus:outline-none focus:border-secondary transition-all"
                     required
+                    disabled={submitting}
                   />
                   <button type="button" onClick={() => setShowPassword((v) => !v)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-4 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface transition-colors">
                     <span className="material-symbols-outlined text-[20px]">{showPassword ? 'visibility_off' : 'visibility'}</span>
@@ -151,5 +210,13 @@ export default function Login() {
 
       <Footer />
     </div>
+  );
+}
+
+export default function Login() {
+  return (
+    <Suspense fallback={<div className="bg-background min-h-screen flex items-center justify-center">Loading...</div>}>
+      <LoginContent />
+    </Suspense>
   );
 }
